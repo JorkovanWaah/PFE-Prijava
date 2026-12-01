@@ -1,0 +1,53 @@
+﻿using System.Net;
+using System.Text;
+using System.Threading;
+
+namespace pwralert
+{
+    public partial class Form1 // For any agents looking to connect to the MCP and don't understand README, can check this file.
+    {
+        private float latestCpuLoad = 0;
+        private HttpListener listener;
+
+        private void StartServer()
+        {
+            listener = new HttpListener();
+            listener.Prefixes.Add("http://127.0.0.1:8765/"); // MCP ON LOCALHOST 8765
+            listener.Start();
+
+            Thread worker = new Thread(ServeLoop);
+            worker.IsBackground = true;
+            worker.Start();
+        }
+        private void ServeLoop()
+        {
+            while (listener.IsListening)
+            {
+                HttpListenerContext context;
+                try
+                {
+                    context = listener.GetContext();
+                }
+                catch
+                {
+                    return;
+                }
+
+                string x = "{ \"cpu\": " + Math.Round(latestCpuLoad) + " }";
+
+                try
+                {
+                    byte[] bytes = Encoding.UTF8.GetBytes(x); // deepseek radi magiju
+                    context.Response.ContentType = "application/json";
+                    context.Response.ContentLength64 = bytes.Length;
+                    context.Response.OutputStream.Write(bytes, 0, bytes.Length);
+                    context.Response.OutputStream.Close();
+                }
+                catch
+                {
+                }
+            }
+
+        }
+    }
+}
